@@ -62,14 +62,31 @@
   .duty.rest { color: var(--rest); }
   .duty.long { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 1px; } .cell.has .duty.rest { color: var(--dark-red); }
   .cnt { font-size: 11px; min-height: 13px; }
-  .teams { width: 100%; display: flex; flex-direction: column; gap: 1px; }
-  .t { display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 12px; border-radius: 3px; min-height: 15px; white-space: nowrap; }
-  .t i { font-style: normal; font-size: 9px; color: var(--sub); }
-  .t.two { background: var(--team2); font-weight: 700; }
-  .t.two.mark { background: var(--yellow); color: #000; } .t.two.mark i { color: rgba(0,0,0,.6); }
-  .t .rest { color: var(--rest); } .t.two.mark .rest { color: var(--dark-red); }
-  .t b { font-size: 8px; }
-  .t span { overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
+  .spread { margin-inline: -12px; }
+  .spread table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
+    font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); border-bottom: 2px solid var(--sub); }
+  .spread th, .spread td { text-align: center; padding: 0; height: 31px; position: relative;
+    border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
+  .spread tr > :last-child { border-right: 0; }
+  .spread tbody tr:last-child > * { border-bottom: 0; }
+  .spread thead th, .spread tbody th { background: var(--bg); font-weight: 500; }
+  .spread .team-label { width: clamp(33px, 12%, 54px); font-size: 12px; white-space: nowrap; }
+  .spread .date-head { height: 50px; }
+  .spread .date-link { display: grid; place-content: center; gap: 2px; width: 100%; min-height: 48px; font-size: 14px; }
+  .spread .dow { font-size: 11px; }
+  .spread .weekend .date-link { color: var(--rest); }
+  .spread .mine > * { background: var(--cell); font-weight: 700; }
+  .spread .mine .marked { background: var(--yellow); color: #000; }
+  .spread .shift-slot { cursor: pointer; }
+  .spread .shift-code { display: block; font-size: clamp(13px, 4vw, 19px); line-height: 1.06; }
+  .spread .shift-code.long { font-size: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .spread .shift-code.unset { font-size: 9px; color: var(--sub); }
+  .spread .shift-count { display: block; font-size: 9px; line-height: 1.08; white-space: nowrap; }
+  .spread .selected::after { content: ""; position: absolute; inset: -1px 0 0;
+    border-inline: 2px solid var(--rest); pointer-events: none; z-index: 1; }
+  .spread thead .selected::after { border-top: 2px solid var(--rest); }
+  .spread tbody tr:last-child .selected::after { border-bottom: 2px solid var(--rest); }
+  .spread .date-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .sec-h { font-size: 13px; color: var(--sub); margin: 18px 4px 6px; }
   .sec-f { font-size: 13px; color: var(--sub); margin: 6px 4px; }
   .check { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); flex: none; }
@@ -301,10 +318,16 @@ function render() {
   $("toggleTeams").textContent = allTeams ? "← 2조 보기로 돌아가기" : "▦ 전체 조 근무표";
   $("monthLabel").textContent = `${view.y}년 ${view.m}월`;
   const grid = $("grid"); grid.replaceChildren();
-  WEEK.forEach((w, i) => grid.append(h("div", { class: "wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w)));
-  const first = key(view.y, view.m, 1);
-  for (let i = 0; i < weekday(first); i++) grid.append(h("div"));
-  for (let d = 1; d <= daysIn(view.y, view.m); d++) grid.append(allTeams ? teamsCell(key(view.y, view.m, d), d) : cell(key(view.y, view.m, d), d));
+  grid.className = allTeams ? "spread" : "grid";
+  $("toggleTeams").setAttribute("aria-expanded", allTeams);
+  $("toggleTeams").setAttribute("aria-controls", "grid");
+  if (allTeams) renderSpread(grid);
+  else {
+    WEEK.forEach((w, i) => grid.append(h("div", { class: "wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w)));
+    const first = key(view.y, view.m, 1);
+    for (let i = 0; i < weekday(first); i++) grid.append(h("div"));
+    for (let d = 1; d <= daysIn(view.y, view.m); d++) grid.append(cell(key(view.y, view.m, d), d));
+  }
   renderDay();
 }
 function cell(k, n) {
@@ -315,14 +338,33 @@ function cell(k, n) {
     h("span", { class: "duty" + (du === "휴" ? " rest" : "") + (du.length > 2 ? " long" : "") }, du),
     h("span", { class: "cnt" }, cnt ? `${cnt}건` : ""));
 }
-function teamsCell(k, n) {
-  const cnt = (journal.entries[k] || []).length;
-  const codes = [1, 2, 3, 4].map(t => t === 2 ? duty(k) : roster(k, t));
-  return h("button", { class: "cell" + (k === sel ? " sel" : ""), onclick: () => select(k),
-      "aria-label": [k === today ? "오늘" : "", k, ...codes.map((c, i) => `${i + 1}조 ${c}`), `2조 일정 및 할 일 ${cnt}건`].filter(Boolean).join(", ") },
-    h("span", { class: "num" + (k === today ? " today" : "") }, n),
-    h("div", { class: "teams" }, codes.map((c, i) => h("div", { class: "t" + (i === 1 ? " two" : "") + (i === 1 && cnt ? " mark" : "") },
-      h("i", {}, i + 1), h("span", { class: c === "휴" ? "rest" : "" }, c), i === 1 && cnt ? h("b", {}, `${cnt}건`) : null))));
+function renderSpread(grid) {
+  const last = daysIn(view.y, view.m);
+  for (const start of [1, 11, 21]) {
+    const end = Math.min(start === 21 ? 31 : start + 9, last);
+    const days = Array.from({ length: end - start + 1 }, (_, i) => {
+      const n = start + i, k = key(view.y, view.m, n);
+      return { n, k, w: weekday(k), count: (journal.entries[k] || []).length };
+    });
+    const dayHeader = h("tr", {}, h("th", { class: "team-label", scope: "col" }, "조"),
+      days.map(({ n, k, w, count }) => h("th", { scope: "col",
+        class: ["date-head", (w === 0 || w === 6) && "weekend", k === sel && "selected"].filter(Boolean).join(" ") },
+        h("button", { class: "date-link", onclick: ev => { select(k); if (ev.detail === 0) document.getElementById("spread-" + k)?.focus(); },
+          id: "spread-" + k, "aria-current": k === today ? "date" : null, "aria-pressed": String(k === sel),
+          "aria-label": k + " " + WEEK[w] + "요일, 2조 일정 " + count + "건" },
+          h("span", {}, n), h("span", { class: "dow" }, WEEK[w])))));
+    const teamRows = [1, 2, 3, 4].map(team => h("tr", { class: team === 2 ? "mine" : "" },
+      h("th", { class: "team-label", scope: "row" }, team + "조"),
+      days.map(({ k, count }) => {
+        const du = team === 2 ? duty(k) : roster(k, team), marked = team === 2 && count > 0;
+        return h("td", { class: ["shift-slot", k === sel && "selected", marked && "marked"].filter(Boolean).join(" "),
+          onclick: () => select(k), title: du },
+          h("span", { class: "shift-code" + (du === "미설정" ? " unset" : du.length > 2 ? " long" : "") }, du === "미설정" ? "–" : du),
+          marked ? h("span", { class: "shift-count" }, count + "건") : null);
+      })));
+    grid.append(h("table", { "aria-label": view.m + "월 " + start + "일부터 " + end + "일까지 전체 조 근무표" },
+      h("thead", {}, dayHeader), h("tbody", {}, teamRows)));
+  }
 }
 function renderDay() {
   const { y, m, d } = parse(sel);
