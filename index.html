@@ -179,7 +179,7 @@
     </div>
     <div class="card">
       <div class="strong">기록 가져오기</div>
-      <p class="muted" style="font-size:14px;margin:6px 0 10px">아이폰 앱에서 내보낸 파일이나 이 웹앱의 백업 파일을 고르세요. 지금 있는 기록은 지우지 않고 합칩니다.</p>
+      <p class="muted" style="font-size:14px;margin:6px 0 10px">아이폰 앱 백업이나 설정 파일을 고르세요. 설정 파일에 근무 기준이 있으면 이 기기에 함께 적용합니다.</p>
       <button class="btn" id="importBtn">파일에서 가져오기</button>
       <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
     </div>
@@ -424,15 +424,39 @@ function openAgenda() {
 function importFile(file) {
   const r = new FileReader();
   r.onload = () => {
-    let data;
-    try { data = clean(JSON.parse(r.result)); } catch (e) { toast("이 파일은 읽을 수 없습니다. 내보낸 백업 파일이 맞는지 확인해 주세요."); return; }
+    let data, setup;
+    try {
+      const raw = JSON.parse(r.result);
+      data = clean(raw);
+      if (raw.roster != null) {
+        setup = normalizeRoster(raw.roster.date, raw.roster.cycles);
+        if (!setup || setup.cycles.some(v => !v)) throw Error("invalid roster");
+      }
+    } catch (_) { toast("기록 파일 또는 근무 기준의 형식을 확인해 주세요."); return; }
+    if (setup && rosterConfig && JSON.stringify(rosterConfig) !== JSON.stringify(setup) &&
+        !confirm("이미 저장된 근무 기준을 이 파일의 기준으로 바꿀까요? 취소하면 일정만 가져옵니다.")) setup = null;
     let added = 0, shifts = 0;
     for (const [k, v] of Object.entries(data.shifts)) { if (journal.shifts[k] !== v) shifts++; journal.shifts[k] = v; }
     for (const [k, list] of Object.entries(data.entries)) {
       const mine = journal.entries[k] || (journal.entries[k] = []);
-      for (const e of list) { const i = mine.findIndex(x => x.id === e.id); if (i >= 0) mine[i] = e; else { mine.push(e); added++; } }
+      for (const e of list) {
+        const i = mine.findIndex(x => x.id === e.id);
+        if (e.id.startsWith("personal-setup-")) {
+          if (i < 0 && !mine.some(x => x.title.trim() === e.title.trim())) { mine.push(e); added++; }
+        } else if (i >= 0) mine[i] = e;
+        else { mine.push(e); added++; }
+      }
     }
-    if (save()) { render(); $("settings").close(); toast(`가져오기 완료 · 기록 ${added}건 추가, 근무 수정 ${shifts}건`); }
+    if (!save()) return;
+    let rosterNote = "";
+    if (setup) {
+      try {
+        localStorage.setItem(ROSTER_STORE, JSON.stringify(setup));
+        rosterConfig = setup; rosterNote = " · 근무 기준 적용";
+      } catch (_) { rosterNote = " · 근무 기준을 저장하지 못했어요"; }
+    }
+    render(); $("settings").close();
+    toast("가져오기 완료 · 기록 " + added + "건 추가, 근무 수정 " + shifts + "건" + rosterNote);
   };
   r.readAsText(file);
 }
