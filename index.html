@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="2조 근무">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>2조 교대 일정</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --ink: #1c1c1e; --sub: #6e6e73; --line: rgba(60,60,67,.18);
+    --cell: rgba(120,120,128,.08); --rest-bg: rgba(255,59,48,.12); --rest: #e5281e;
+    --accent: #0a63d6; --accent-soft: rgba(10,99,214,.16); --today: #144fb5;
+    --yellow: #ffdb54; --dark-red: #871417; --team2: rgba(10,99,214,.10);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000; --card: #1c1c1e; --ink: #f2f2f7; --sub: #98989f; --line: rgba(84,84,88,.6);
+      --cell: rgba(120,120,128,.18); --rest-bg: rgba(255,69,58,.20); --rest: #ff5a50;
+      --accent: #3d8bff; --accent-soft: rgba(61,139,255,.25); --team2: rgba(61,139,255,.18);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  body { padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 12px; }
+  header.bar { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 4px; }
+  header.bar h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .bar .left { justify-self: start; } .bar .right { justify-self: end; display: flex; gap: 16px; align-items: center; }
+  .link { color: var(--accent); font-size: 16px; min-height: 36px; }
+  .card { background: var(--card); border-radius: 12px; padding: 12px; margin: 10px 0; }
+  .title { font-weight: 600; } .legend { font-size: 14px; color: var(--sub); margin-top: 2px; }
+  .row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  .row + .row { border-top: .5px solid var(--line); }
+  .row .grow { flex: 1; min-width: 0; }
+  .month { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; }
+  .month .m { font-weight: 600; font-size: 17px; }
+  .chev { color: var(--accent); width: 44px; height: 44px; font-size: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 2px; }
+  .wd { text-align: center; font-size: 12px; color: var(--sub); padding-bottom: 2px; }
+  .wd.sun { color: var(--rest); } .wd.sat { color: var(--accent); }
+  .cell { border-radius: 8px; background: var(--cell); min-height: 56px; display: flex; flex-direction: column;
+    align-items: center; padding: 2px 1px 4px; border: 1px solid transparent; }
+  .cell.rest { background: var(--rest-bg); }
+  .cell.has { background: var(--yellow); color: #000; }
+  .cell.sel { border-color: var(--accent); }
+  .cell.sel:not(.has) { background: var(--accent-soft); }
+  .num { font-size: 12px; font-weight: 600; min-width: 23px; height: 23px; line-height: 23px; text-align: center; border-radius: 50%; }
+  .num.today { background: var(--today); color: #fff; }
+  .duty { font-size: 20px; font-weight: 700; line-height: 1.1; }
+  .duty.rest { color: var(--rest); }
+  .duty.long { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 1px; } .cell.has .duty.rest { color: var(--dark-red); }
+  .cnt { font-size: 11px; min-height: 13px; }
+  .teams { width: 100%; display: flex; flex-direction: column; gap: 1px; }
+  .t { display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 12px; border-radius: 3px; min-height: 15px; white-space: nowrap; }
+  .t i { font-style: normal; font-size: 9px; color: var(--sub); }
+  .t.two { background: var(--team2); font-weight: 700; }
+  .t.two.mark { background: var(--yellow); color: #000; } .t.two.mark i { color: rgba(0,0,0,.6); }
+  .t .rest { color: var(--rest); } .t.two.mark .rest { color: var(--dark-red); }
+  .t b { font-size: 8px; }
+  .t span { overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
+  .sec-h { font-size: 13px; color: var(--sub); margin: 18px 4px 6px; }
+  .sec-f { font-size: 13px; color: var(--sub); margin: 6px 4px; }
+  .check { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); flex: none; }
+  .check.on { background: var(--accent); position: relative; }
+  .check.on::after { content: "✓"; color: #fff; font-size: 16px; position: absolute; inset: 0; display: grid; place-items: center; }
+  .ico { width: 28px; text-align: center; flex: none; color: var(--accent); }
+  .ent-t { font-size: 16px; } .ent-t.done { text-decoration: line-through; color: var(--sub); }
+  .ent-n { font-size: 13px; color: var(--sub); white-space: pre-wrap; }
+  .muted { color: var(--sub); }
+  dialog { border: 0; padding: 0; border-radius: 14px; width: min(560px, 94vw); max-height: 88vh;
+    background: var(--bg); color: var(--ink); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  .dh { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px 14px; position: sticky; top: 0; background: var(--bg); }
+  .dh h2 { font-size: 17px; margin: 0; }
+  .dh .r { justify-self: end; display: flex; gap: 14px; }
+  .db { padding: 0 14px 16px; overflow: auto; max-height: calc(88vh - 60px); }
+  .strong { font-weight: 600; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--cell); border-radius: 9px; padding: 2px; margin: 4px 0 8px; }
+  .seg button { padding: 7px; border-radius: 7px; font-size: 14px; }
+  .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 600; }
+  input[type=text], textarea { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--card);
+    border: 0; border-bottom: .5px solid var(--line); padding: 12px 2px; outline: none; }
+  textarea { min-height: 80px; resize: vertical; }
+  .danger { color: var(--rest); width: 100%; min-height: 44px; }
+  .btn { background: var(--accent); color: #fff; border-radius: 10px; padding: 11px 14px; width: 100%; font-weight: 600; }
+  .btn.ghost { background: var(--card); color: var(--accent); }
+  .btn + .btn { margin-top: 8px; }
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: rgba(30,30,30,.92); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 50;
+    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; }
+  .empty { text-align: center; color: var(--sub); padding: 40px 0; }
+  .ag-k { font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <button class="link left" id="openAgenda">전체 일정</button>
+    <h1>2조 교대 일정</h1>
+    <div class="right">
+      <button class="link" id="goToday">오늘</button>
+      <button class="link" id="openSettings" aria-label="설정 및 백업">⚙︎</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="title">2조 · 4조 3교대</div>
+    <div class="legend">A · B · C 근무 &nbsp;&nbsp; 휴 휴무</div>
+    <div class="row" style="margin-top:6px;border-top:.5px solid var(--line)">
+      <button class="link" id="toggleTeams"></button>
+    </div>
+    <div class="month">
+      <button class="chev" id="prev" aria-label="이전 달">‹</button>
+      <div class="m" id="monthLabel"></div>
+      <button class="chev" id="next" aria-label="다음 달">›</button>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <div class="sec-h" id="dayLabel"></div>
+  <section class="card" style="padding:0 12px" id="dayCard"></section>
+  <div class="sec-f">근무가 바뀐 날은 2조 근무를 눌러 수정하세요.</div>
+</div>
+
+<dialog id="editor">
+  <div class="dh">
+    <button class="link" data-close>취소</button>
+    <h2 id="edTitle">기록 추가</h2>
+    <div class="r"><button class="link" id="edToday">오늘</button><button class="link strong" id="edSave">저장</button></div>
+  </div>
+  <div class="db">
+    <div class="sec-h" id="edDay" style="margin-top:4px"></div>
+    <div class="card">
+      <div class="seg"><button id="segTask">할 일</button><button id="segEvent">일정</button></div>
+      <input type="text" id="edName" placeholder="제목" maxlength="200">
+      <textarea id="edNotes" placeholder="메모" maxlength="4000"></textarea>
+      <label class="row" id="edDoneRow"><span class="grow">완료</span><input type="checkbox" id="edDone" style="width:22px;height:22px"></label>
+    </div>
+    <div class="card" id="edDelWrap"><button class="danger" id="edDelete">삭제</button></div>
+  </div>
+</dialog>
+
+<dialog id="agenda">
+  <div class="dh"><span></span><h2>전체 일정</h2><div class="r"><button class="link" data-close>닫기</button></div></div>
+  <div class="db" id="agendaBody"></div>
+</dialog>
+
+<dialog id="settings">
+  <div class="dh"><span></span><h2>설정 및 백업</h2><div class="r"><button class="link" data-close>닫기</button></div></div>
+  <div class="db">
+    <div class="card">
+      <div class="strong">근무표 계산</div>
+      <p class="muted" style="font-size:14px;margin:6px 0 10px">기본 근무표는 비어 있습니다. 이 기기에만 기준일과 조별 반복 순서를 저장할 수 있습니다. 날짜별 직접 입력이 우선합니다.</p>
+      <label for="rosterDate">기준일</label>
+      <input type="date" id="rosterDate" class="row" style="width:100%">
+      <p class="muted">기준일부터 하루에 한 글자씩 A, B, C, 휴를 순서대로 적으세요. 공백은 무시됩니다.</p>
+      <label for="roster1">1조 반복 순서</label>
+      <input type="text" id="roster1" maxlength="160" autocomplete="off" class="row" style="width:100%">
+      <label for="roster2">2조 반복 순서</label>
+      <input type="text" id="roster2" maxlength="160" autocomplete="off" class="row" style="width:100%">
+      <label for="roster3">3조 반복 순서</label>
+      <input type="text" id="roster3" maxlength="160" autocomplete="off" class="row" style="width:100%">
+      <label for="roster4">4조 반복 순서</label>
+      <input type="text" id="roster4" maxlength="160" autocomplete="off" class="row" style="width:100%">
+      <button type="button" class="btn" id="saveRoster">이 기기에 근무 기준 저장</button>
+    </div>
+    <div class="card">
+      <div class="strong">기록 가져오기</div>
+      <p class="muted" style="font-size:14px;margin:6px 0 10px">아이폰 앱에서 내보낸 파일이나 이 웹앱의 백업 파일을 고르세요. 지금 있는 기록은 지우지 않고 합칩니다.</p>
+      <button class="btn" id="importBtn">파일에서 가져오기</button>
+      <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
+    </div>
+    <div class="card">
+      <div class="strong">백업</div>
+      <p class="muted" style="font-size:14px;margin:6px 0 10px">기록은 이 기기의 브라우저에만 저장됩니다. 가끔 백업 파일을 받아 두세요.</p>
+      <button class="btn ghost" id="exportBtn">백업 파일 받기</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+// ---------- 날짜 (서울 기준, 'YYYY-MM-DD' 문자열로 다룸) ----------
+const DAY = 86400000;
+const seoulFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
+const todayKey = () => seoulFmt.format(new Date());
+const parse = k => { const [y, m, d] = k.split("-").map(Number); return { y, m, d }; };
+const key = (y, m, d) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.toISOString().slice(0, 10); };
+const dayNo = k => { const { y, m, d } = parse(k); return Date.UTC(y, m - 1, d) / DAY; };
+const weekday = k => new Date(dayNo(k) * DAY).getUTCDay();
+const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+
+// ---------- 기기별 근무 기준 ----------
+const ROSTER_STORE = "shiftjournal.roster.v1";
+function normalizeRoster(date, rows) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Array.isArray(rows) || rows.length !== 4) return null;
+  const d = parse(date);
+  if (d.y < 1900 || d.y > 2199 || key(d.y,d.m,d.d) !== date) return null;
+  const cycles = rows.map(v => typeof v === "string" ? v.toUpperCase().replace(/[\s,·/]+/g, "") : "?");
+  if (!cycles.some(Boolean) || cycles.some(v => !/^[ABC휴]{0,90}$/.test(v))) return null;
+  return { date, cycles };
+}
+let rosterConfig = null;
+try {
+  const config = JSON.parse(localStorage.getItem(ROSTER_STORE));
+  if (config) rosterConfig = normalizeRoster(config.date, config.cycles);
+} catch (_) {}
+function roster(k, team = 2) {
+  const cycle = rosterConfig && rosterConfig.cycles[team - 1];
+  if (!cycle) return "미설정";
+  const delta = dayNo(k) - dayNo(rosterConfig.date);
+  return cycle[((delta % cycle.length) + cycle.length) % cycle.length];
+}
+function openSettings() {
+  $("rosterDate").value = rosterConfig?.date || "";
+  for (let i = 1; i <= 4; i++) $("roster" + i).value = rosterConfig?.cycles[i - 1] || "";
+  $("settings").showModal();
+}
+function saveRoster() {
+  const date = $("rosterDate").value;
+  const rows = [1, 2, 3, 4].map(i => $("roster" + i).value);
+  const config = normalizeRoster(date, rows);
+  if (!config) { toast("기준일과 반복 순서를 확인해 주세요. A, B, C, 휴만 입력할 수 있어요."); return; }
+  try { localStorage.setItem(ROSTER_STORE, JSON.stringify(config)); }
+  catch (_) { toast("근무 기준을 저장할 수 없어요."); return; }
+  rosterConfig = config;
+  $("settings").close(); render(); toast("이 기기에 근무 기준을 저장했어요.");
+}
+
+// ---------- 저장 ----------
+const STORE = "shiftjournal.v1";
+let journal = { shifts: {}, entries: {} };
+let storageOk = true;
+
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(journal)); return true; }
+  catch (e) { toast("저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요."); return false; }
+}
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const isKey = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
+function clean(data) {
+  const out = { shifts: {}, entries: {} };
+  if (!data || typeof data !== "object") throw new Error("형식이 올바르지 않습니다");
+  for (const [k, v] of Object.entries(data.shifts || {}))
+    if (isKey(k) && typeof v === "string" && v.trim()) out.shifts[k] = v.trim().slice(0, 20);
+  for (const [k, list] of Object.entries(data.entries || {})) {
+    if (!isKey(k) || !Array.isArray(list)) continue;
+    const items = list.filter(e => e && typeof e.title === "string").map(e => ({
+      id: typeof e.id === "string" && e.id ? e.id : uid(),
+      title: e.title.slice(0, 200), notes: typeof e.notes === "string" ? e.notes.slice(0, 4000) : "",
+      task: e.task !== false, done: e.task !== false && e.done === true,
+    }));
+    if (items.length) out.entries[k] = items;
+  }
+  return out;
+}
+
+try {
+  const raw = localStorage.getItem(STORE);
+  if (raw) journal = clean(JSON.parse(raw));
+} catch (e) { storageOk = false; }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+// ---------- 상태 ----------
+let today = todayKey();
+let sel = today;
+let view = { y: parse(today).y, m: parse(today).m };
+let allTeams = false;
+try { allTeams = localStorage.getItem("shiftjournal.allTeams") === "1"; } catch (e) {}
+const duty = k => journal.shifts[k] || roster(k);
+const $ = id => document.getElementById(id);
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [a, v] of Object.entries(attrs)) {
+    if (a === "class") el.className = v; else if (a.startsWith("on")) el.addEventListener(a.slice(2), v);
+    else if (v !== false && v != null) el.setAttribute(a, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+
+// ---------- 화면 ----------
+function render() {
+  $("toggleTeams").textContent = allTeams ? "← 2조 보기로 돌아가기" : "▦ 전체 조 근무표";
+  $("monthLabel").textContent = `${view.y}년 ${view.m}월`;
+  const grid = $("grid"); grid.replaceChildren();
+  WEEK.forEach((w, i) => grid.append(h("div", { class: "wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w)));
+  const first = key(view.y, view.m, 1);
+  for (let i = 0; i < weekday(first); i++) grid.append(h("div"));
+  for (let d = 1; d <= daysIn(view.y, view.m); d++) grid.append(allTeams ? teamsCell(key(view.y, view.m, d), d) : cell(key(view.y, view.m, d), d));
+  renderDay();
+}
+function cell(k, n) {
+  const du = duty(k), cnt = (journal.entries[k] || []).length;
+  const cls = ["cell", du === "휴" && "rest", cnt && "has", k === sel && "sel"].filter(Boolean).join(" ");
+  return h("button", { class: cls, onclick: () => select(k), "aria-label": `${k === today ? "오늘, " : ""}${k}, ${du}, 일정 및 할 일 ${cnt}건`, "aria-pressed": k === sel },
+    h("span", { class: "num" + (k === today ? " today" : "") }, n),
+    h("span", { class: "duty" + (du === "휴" ? " rest" : "") + (du.length > 2 ? " long" : "") }, du),
+    h("span", { class: "cnt" }, cnt ? `${cnt}건` : ""));
+}
+function teamsCell(k, n) {
+  const cnt = (journal.entries[k] || []).length;
+  const codes = [1, 2, 3, 4].map(t => t === 2 ? duty(k) : roster(k, t));
+  return h("button", { class: "cell" + (k === sel ? " sel" : ""), onclick: () => select(k),
+      "aria-label": [k === today ? "오늘" : "", k, ...codes.map((c, i) => `${i + 1}조 ${c}`), `2조 일정 및 할 일 ${cnt}건`].filter(Boolean).join(", ") },
+    h("span", { class: "num" + (k === today ? " today" : "") }, n),
+    h("div", { class: "teams" }, codes.map((c, i) => h("div", { class: "t" + (i === 1 ? " two" : "") + (i === 1 && cnt ? " mark" : "") },
+      h("i", {}, i + 1), h("span", { class: c === "휴" ? "rest" : "" }, c), i === 1 && cnt ? h("b", {}, `${cnt}건`) : null))));
+}
+function renderDay() {
+  const { y, m, d } = parse(sel);
+  $("dayLabel").textContent = `${y}년 ${m}월 ${d}일 (${WEEK[weekday(sel)]})`;
+  const card = $("dayCard"); card.replaceChildren(
+    h("button", { class: "row", style: "width:100%;text-align:left", onclick: editShift },
+      h("span", { class: "ico" }, "📅"), h("span", { class: "grow" }, "2조 근무"),
+      h("span", { class: "muted" }, duty(sel) + (journal.shifts[sel] ? " (직접 입력)" : ""))),
+    h("button", { class: "row", style: "width:100%;text-align:left;color:var(--accent)", onclick: () => openEditor(null) },
+      h("span", { class: "ico" }, "＋"), h("span", { class: "grow" }, "일정·할 일 추가")));
+  for (const e of journal.entries[sel] || []) {
+    card.append(h("div", { class: "row", id: "e-" + e.id },
+      e.task ? h("button", { class: "check" + (e.done ? " on" : ""), "aria-label": e.done ? "완료 취소" : "완료로 표시", onclick: () => toggleDone(e.id) })
+             : h("span", { class: "ico" }, "🗓"),
+      h("button", { class: "grow", style: "text-align:left;padding:6px 0", onclick: () => openEditor(e) },
+        h("div", { class: "ent-t" + (e.task && e.done ? " done" : "") }, e.title),
+        e.notes ? h("div", { class: "ent-n" }, e.notes) : null)));
+  }
+}
+function select(k) {
+  sel = k; const p = parse(k);
+  if (p.y !== view.y || p.m !== view.m) view = { y: p.y, m: p.m };
+  render();
+}
+function goToday() { today = todayKey(); select(today); window.scrollTo({ top: 0, behavior: "smooth" }); }
+function shiftMonth(delta) {
+  let m = view.m + delta, y = view.y;
+  if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  view = { y, m }; render();
+}
+
+// ---------- 근무 직접 입력 ----------
+function editShift() {
+  const v = prompt(`2조 근무 입력\n날짜 ${sel} · 빈칸으로 저장하면 자동 근무(${roster(sel)})로 돌아갑니다.`, journal.shifts[sel] || "");
+  if (v === null) return;
+  const t = v.trim().slice(0, 20);
+  if (t) journal.shifts[sel] = t; else delete journal.shifts[sel];
+  save(); render();
+}
+function toggleDone(id) {
+  const e = (journal.entries[sel] || []).find(x => x.id === id);
+  if (!e) return; e.done = !e.done; save(); renderDay();
+}
+
+// ---------- 기록 편집 ----------
+let editing = null, original = null, editTask = true;
+function openEditor(entry) {
+  editing = entry ? { ...entry } : { id: uid(), title: "", notes: "", task: true, done: false };
+  original = JSON.stringify(editing); editTask = editing.task;
+  $("edTitle").textContent = entry ? "기록 수정" : "기록 추가";
+  $("edDay").textContent = sel;
+  $("edName").value = editing.title; $("edNotes").value = editing.notes; $("edDone").checked = editing.done;
+  $("edDelWrap").hidden = !entry;
+  setSeg(editing.task); $("editor").showModal(); setTimeout(() => !entry && $("edName").focus(), 50);
+}
+function setSeg(task) {
+  editTask = task; $("segTask").classList.toggle("on", task); $("segEvent").classList.toggle("on", !task);
+  $("edDoneRow").hidden = !task; updateSave();
+}
+function current() { return { ...editing, title: $("edName").value, notes: $("edNotes").value, task: editTask, done: editTask && $("edDone").checked }; }
+function updateSave() { const ok = $("edName").value.trim().length > 0; $("edSave").disabled = !ok; $("edSave").style.opacity = ok ? 1 : .4; }
+function saveEntry() {
+  const e = current(); e.title = e.title.trim(); if (!e.title) return;
+  const list = journal.entries[sel] || (journal.entries[sel] = []);
+  const i = list.findIndex(x => x.id === e.id);
+  if (i >= 0) list[i] = e; else list.push(e);
+  if (save()) { $("editor").close(); render(); }
+}
+function deleteEntry() {
+  if (!confirm("이 기록을 삭제할까요?")) return;
+  const list = (journal.entries[sel] || []).filter(x => x.id !== editing.id);
+  if (list.length) journal.entries[sel] = list; else delete journal.entries[sel];
+  if (save()) { $("editor").close(); render(); }
+}
+function editorToday() {
+  if (JSON.stringify(current()) !== original && !confirm("편집을 끝내고 오늘로 돌아갈까요?\n저장하지 않은 내용은 사라집니다.")) return;
+  $("editor").close(); goToday();
+}
+
+// ---------- 전체 일정 ----------
+function openAgenda() {
+  const body = $("agendaBody"); body.replaceChildren();
+  const days = Object.keys(journal.entries).filter(k => journal.entries[k].length).sort();
+  if (!days.length) body.append(h("div", { class: "empty" }, "저장된 일정이 없습니다"));
+  for (const k of days) {
+    body.append(h("div", { class: "sec-h" }, k));
+    const card = h("div", { class: "card", style: "padding:0 12px" });
+    for (const e of journal.entries[k]) card.append(h("button", { class: "row", style: "width:100%;text-align:left;display:block;padding:8px 0",
+        onclick: () => { $("agenda").close(); select(k); setTimeout(() => { const el = $("e-" + e.id); el && el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 60); } },
+      h("div", { class: "ag-k" }, e.task ? (e.done ? "완료한 할 일" : "할 일") : "일정"),
+      h("div", { class: "strong" + (e.task && e.done ? " ent-t done" : "") }, e.title),
+      e.notes ? h("div", { class: "ent-n" }, e.notes) : null));
+    body.append(card);
+  }
+  $("agenda").showModal();
+}
+
+// ---------- 가져오기 / 백업 ----------
+function importFile(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    let data;
+    try { data = clean(JSON.parse(r.result)); } catch (e) { toast("이 파일은 읽을 수 없습니다. 내보낸 백업 파일이 맞는지 확인해 주세요."); return; }
+    let added = 0, shifts = 0;
+    for (const [k, v] of Object.entries(data.shifts)) { if (journal.shifts[k] !== v) shifts++; journal.shifts[k] = v; }
+    for (const [k, list] of Object.entries(data.entries)) {
+      const mine = journal.entries[k] || (journal.entries[k] = []);
+      for (const e of list) { const i = mine.findIndex(x => x.id === e.id); if (i >= 0) mine[i] = e; else { mine.push(e); added++; } }
+    }
+    if (save()) { render(); $("settings").close(); toast(`가져오기 완료 · 기록 ${added}건 추가, 근무 수정 ${shifts}건`); }
+  };
+  r.readAsText(file);
+}
+async function exportBackup() {
+  const name = `ShiftJournal-backup-${todayKey()}.json`;
+  const blob = new Blob([JSON.stringify(journal, null, 2)], { type: "application/json" });
+  const file = new File([blob], name, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const a = h("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3200); }
+
+// ---------- 연결 ----------
+$("prev").onclick = () => shiftMonth(-1);
+$("next").onclick = () => shiftMonth(1);
+$("goToday").onclick = goToday;
+$("toggleTeams").onclick = () => { allTeams = !allTeams; try { localStorage.setItem("shiftjournal.allTeams", allTeams ? "1" : "0"); } catch (e) {} render(); };
+$("openAgenda").onclick = openAgenda;
+$("openSettings").onclick = openSettings;
+$("saveRoster").onclick = saveRoster;
+$("segTask").onclick = () => setSeg(true);
+$("segEvent").onclick = () => setSeg(false);
+$("edName").oninput = updateSave;
+$("edSave").onclick = saveEntry;
+$("edDelete").onclick = deleteEntry;
+$("edToday").onclick = editorToday;
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = e => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ""; };
+$("exportBtn").onclick = exportBackup;
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
+
+// 자정이 지나면 '오늘' 표시를 갱신
+setInterval(() => { const t = todayKey(); if (t !== today) { const wasToday = sel === today; today = t; if (wasToday) select(t); else render(); } }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && todayKey() !== today) { today = todayKey(); render(); } });
+
+if (!storageOk) toast("이 브라우저에서는 기록을 저장할 수 없습니다. 사파리의 개인정보 보호 브라우징을 꺼 주세요.");
+render();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
