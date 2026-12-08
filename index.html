@@ -57,6 +57,7 @@
   .cell.sel { border-color: var(--accent); }
   .cell.sel:not(.has) { background: var(--accent-soft); }
   .num { font-size: 12px; font-weight: 600; min-width: 23px; height: 23px; line-height: 23px; text-align: center; border-radius: 50%; }
+  .num.red { color: var(--rest); } .cell.has .num.red { color: var(--dark-red); }
   .num.today { background: var(--today); color: #fff; }
   .duty { font-size: 20px; font-weight: 700; line-height: 1.1; }
   .duty.rest { color: var(--rest); }
@@ -222,6 +223,33 @@ const weekday = k => new Date(dayNo(k) * DAY).getUTCDay();
 const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
+// ---------- 법정 공휴일 (대체·임시공휴일 포함, 우주항공청 월력요항 기준) ----------
+// 새 해의 공휴일이 발표되면 여기에 추가하세요.
+const HOLIDAYS = {
+  // 2025
+  "2025-01-01": "신정", "2025-01-27": "임시공휴일", "2025-01-28": "설날 연휴", "2025-01-29": "설날", "2025-01-30": "설날 연휴",
+  "2025-03-01": "삼일절", "2025-03-03": "대체공휴일(삼일절)", "2025-05-05": "어린이날·부처님오신날", "2025-05-06": "대체공휴일",
+  "2025-06-03": "대통령선거", "2025-06-06": "현충일", "2025-08-15": "광복절", "2025-10-03": "개천절",
+  "2025-10-05": "추석 연휴", "2025-10-06": "추석", "2025-10-07": "추석 연휴", "2025-10-08": "대체공휴일(추석)",
+  "2025-10-09": "한글날", "2025-12-25": "성탄절",
+  // 2026
+  "2026-01-01": "신정", "2026-02-16": "설날 연휴", "2026-02-17": "설날", "2026-02-18": "설날 연휴",
+  "2026-03-01": "삼일절", "2026-03-02": "대체공휴일(삼일절)", "2026-05-01": "노동절", "2026-05-05": "어린이날",
+  "2026-05-24": "부처님오신날", "2026-05-25": "대체공휴일(부처님오신날)", "2026-06-03": "지방선거", "2026-06-06": "현충일",
+  "2026-07-17": "제헌절", "2026-08-15": "광복절", "2026-08-17": "대체공휴일(광복절)",
+  "2026-09-24": "추석 연휴", "2026-09-25": "추석", "2026-09-26": "추석 연휴",
+  "2026-10-03": "개천절", "2026-10-05": "대체공휴일(개천절)", "2026-10-09": "한글날", "2026-12-25": "성탄절",
+  // 2027
+  "2027-01-01": "신정", "2027-02-06": "설날 연휴", "2027-02-07": "설날", "2027-02-08": "설날 연휴", "2027-02-09": "대체공휴일(설날)",
+  "2027-03-01": "삼일절", "2027-05-01": "노동절", "2027-05-03": "대체공휴일(노동절)", "2027-05-05": "어린이날",
+  "2027-05-13": "부처님오신날", "2027-06-06": "현충일", "2027-07-17": "제헌절", "2027-07-19": "대체공휴일(제헌절)",
+  "2027-08-15": "광복절", "2027-08-16": "대체공휴일(광복절)", "2027-09-14": "추석 연휴", "2027-09-15": "추석", "2027-09-16": "추석 연휴",
+  "2027-10-03": "개천절", "2027-10-04": "대체공휴일(개천절)", "2027-10-09": "한글날", "2027-10-11": "대체공휴일(한글날)",
+  "2027-12-25": "성탄절", "2027-12-27": "대체공휴일(성탄절)",
+};
+const holiday = k => HOLIDAYS[k] || "";
+const isRed = k => { const w = weekday(k); return w === 0 || w === 6 || !!HOLIDAYS[k]; };
+
 // ---------- 기기별 근무 기준 ----------
 const ROSTER_STORE = "shiftjournal.roster.v1";
 function normalizeRoster(date, rows) {
@@ -332,8 +360,8 @@ function render() {
 function cell(k, n) {
   const du = duty(k), cnt = (journal.entries[k] || []).length;
   const cls = ["cell", du === "휴" && "rest", cnt && "has", k === sel && "sel"].filter(Boolean).join(" ");
-  return h("button", { class: cls, onclick: () => select(k), "aria-label": `${k === today ? "오늘, " : ""}${k}, ${du}, 일정 및 할 일 ${cnt}건`, "aria-pressed": k === sel },
-    h("span", { class: "num" + (k === today ? " today" : "") }, n),
+  return h("button", { class: cls, onclick: () => select(k), "aria-label": `${k === today ? "오늘, " : ""}${k}, ${holiday(k) ? holiday(k) + ", " : ""}${du}, 일정 및 할 일 ${cnt}건`, "aria-pressed": k === sel },
+    h("span", { class: "num" + (isRed(k) ? " red" : "") + (k === today ? " today" : "") }, n),
     h("span", { class: "duty" + (du === "휴" ? " rest" : "") + (du.length > 2 ? " long" : "") }, du),
     h("span", { class: "cnt" }, cnt ? `${cnt}건` : ""));
 }
@@ -353,10 +381,10 @@ function renderSpread(grid) {
       if (!day) return blank();
       const { n, k, w, count } = day;
       return h("div", { role: "columnheader",
-        class: ["slot date-head", (w === 0 || w === 6) && "weekend", k === sel && "selected"].filter(Boolean).join(" ") },
+        class: ["slot date-head", isRed(k) && "weekend", k === sel && "selected"].filter(Boolean).join(" ") },
         h("button", { class: "date-link", onclick: ev => { select(k); if (ev.detail === 0) document.getElementById("spread-" + k)?.focus(); },
           id: "spread-" + k, "aria-current": k === today ? "date" : null, "aria-pressed": String(k === sel),
-          "aria-label": k + " " + WEEK[w] + "요일, 2조 일정 " + count + "건" }, n));
+          "aria-label": k + " " + WEEK[w] + "요일" + (holiday(k) ? " " + holiday(k) : "") + ", 2조 일정 " + count + "건" }, n));
     }));
     const teamRows = [1, 2, 3, 4].map(team => h("div", { role: "row", class: "spread-row" + (team === 2 ? " mine" : "") },
       h("div", { class: "team-label", "aria-hidden": "true" }, team + "조"),
@@ -375,7 +403,7 @@ function renderSpread(grid) {
 }
 function renderDay() {
   const { y, m, d } = parse(sel);
-  $("dayLabel").textContent = `${y}년 ${m}월 ${d}일 (${WEEK[weekday(sel)]})`;
+  $("dayLabel").textContent = `${y}년 ${m}월 ${d}일 (${WEEK[weekday(sel)]})` + (holiday(sel) ? " · " + holiday(sel) : "");
   const card = $("dayCard"); card.replaceChildren(
     h("button", { class: "row", style: "width:100%;text-align:left", onclick: editShift },
       h("span", { class: "ico" }, "📅"), h("span", { class: "grow" }, "2조 근무"),
