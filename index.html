@@ -62,21 +62,20 @@
   .duty.rest { color: var(--rest); }
   .duty.long { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 1px; } .cell.has .duty.rest { color: var(--dark-red); }
   .cnt { font-size: 11px; min-height: 13px; }
-  .spread { margin-inline: -12px; }
-  .spread table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
-    font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); border-bottom: 2px solid var(--sub); }
-  .spread th, .spread td { text-align: center; padding: 0; height: 31px; position: relative;
-    border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
-  .spread tr > :last-child { border-right: 0; }
-  .spread tbody tr:last-child > * { border-bottom: 0; }
-  .spread thead th, .spread tbody th { background: var(--bg); font-weight: 500; }
-  .spread .team-label { width: clamp(33px, 12%, 54px); font-size: 12px; white-space: nowrap; }
-  .spread .date-head { height: 50px; }
-  .spread .date-link { display: grid; place-content: center; gap: 2px; width: 100%; min-height: 48px; font-size: 14px; }
-  .spread .dow { font-size: 11px; }
+  .spread { display: grid; gap: 4px; }
+  .spread .week { border-bottom: 2px solid var(--line); }
+  .spread .spread-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 2px; position: relative; }
+  .spread .team-label { position: absolute; inset-inline-start: -22px; width: 21px; height: 100%;
+    display: grid; place-items: center; color: var(--sub); font-size: 9px; white-space: nowrap; }
+  .spread .mine .team-label { color: var(--ink); font-weight: 700; }
+  .spread .slot { display: grid; place-content: center; text-align: center; min-width: 0; min-height: 29px;
+    position: relative; border-bottom: 1px solid var(--line); background: var(--card); }
+  .spread .slot.blank { background: none; border-bottom-color: transparent; }
+  .spread .date-head { background: var(--bg); }
+  .spread .date-link { display: grid; place-content: center; width: 100%; min-height: 34px; font-size: 14px; font-weight: 600; }
   .spread .weekend .date-link { color: var(--rest); }
-  .spread .mine > * { background: var(--cell); font-weight: 700; }
-  .spread .mine .marked { background: var(--yellow); color: #000; }
+  .spread .mine .slot:not(.blank) { background: var(--cell); font-weight: 700; }
+  .spread .mine .slot.marked { background: var(--yellow); color: #000; }
   .spread .shift-slot { cursor: pointer; }
   .spread .shift-code { display: block; font-size: clamp(13px, 4vw, 19px); line-height: 1.06; }
   .spread .shift-code.long { font-size: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -84,8 +83,8 @@
   .spread .shift-count { display: block; font-size: 9px; line-height: 1.08; white-space: nowrap; }
   .spread .selected::after { content: ""; position: absolute; inset: -1px 0 0;
     border-inline: 2px solid var(--rest); pointer-events: none; z-index: 1; }
-  .spread thead .selected::after { border-top: 2px solid var(--rest); }
-  .spread tbody tr:last-child .selected::after { border-bottom: 2px solid var(--rest); }
+  .spread .date-head.selected::after { border-top: 2px solid var(--rest); }
+  .spread .spread-row:last-child .selected::after { border-bottom: 2px solid var(--rest); }
   .spread .date-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .sec-h { font-size: 13px; color: var(--sub); margin: 18px 4px 6px; }
   .sec-f { font-size: 13px; color: var(--sub); margin: 6px 4px; }
@@ -339,31 +338,39 @@ function cell(k, n) {
     h("span", { class: "cnt" }, cnt ? `${cnt}건` : ""));
 }
 function renderSpread(grid) {
-  const last = daysIn(view.y, view.m);
-  for (const start of [1, 11, 21]) {
-    const end = Math.min(start === 21 ? 31 : start + 9, last);
-    const days = Array.from({ length: end - start + 1 }, (_, i) => {
-      const n = start + i, k = key(view.y, view.m, n);
-      return { n, k, w: weekday(k), count: (journal.entries[k] || []).length };
+  grid.append(h("div", { class: "spread-row", "aria-hidden": "true" }, WEEK.map((w,i) =>
+    h("div", { class: "wd" + (i === 0 ? " sun" : i === 6 ? " sat" : "") }, w))));
+  const last = daysIn(view.y, view.m), offset = weekday(key(view.y, view.m, 1));
+  for (let start = 1 - offset; start <= last; start += 7) {
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const n = start + i;
+      if (n < 1 || n > last) return null;
+      const k = key(view.y, view.m, n);
+      return { n, k, w: i, count: (journal.entries[k] || []).length };
     });
-    const dayHeader = h("tr", {}, h("th", { class: "team-label", scope: "col" }, "조"),
-      days.map(({ n, k, w, count }) => h("th", { scope: "col",
-        class: ["date-head", (w === 0 || w === 6) && "weekend", k === sel && "selected"].filter(Boolean).join(" ") },
+    const blank = () => h("div", { class: "slot blank", role: "cell", "aria-hidden": "true" });
+    const dayHeader = h("div", { class: "spread-row", role: "row" }, days.map(day => {
+      if (!day) return blank();
+      const { n, k, w, count } = day;
+      return h("div", { role: "columnheader",
+        class: ["slot date-head", (w === 0 || w === 6) && "weekend", k === sel && "selected"].filter(Boolean).join(" ") },
         h("button", { class: "date-link", onclick: ev => { select(k); if (ev.detail === 0) document.getElementById("spread-" + k)?.focus(); },
           id: "spread-" + k, "aria-current": k === today ? "date" : null, "aria-pressed": String(k === sel),
-          "aria-label": k + " " + WEEK[w] + "요일, 2조 일정 " + count + "건" },
-          h("span", {}, n), h("span", { class: "dow" }, WEEK[w])))));
-    const teamRows = [1, 2, 3, 4].map(team => h("tr", { class: team === 2 ? "mine" : "" },
-      h("th", { class: "team-label", scope: "row" }, team + "조"),
-      days.map(({ k, count }) => {
-        const du = team === 2 ? duty(k) : roster(k, team), marked = team === 2 && count > 0;
-        return h("td", { class: ["shift-slot", k === sel && "selected", marked && "marked"].filter(Boolean).join(" "),
+          "aria-label": k + " " + WEEK[w] + "요일, 2조 일정 " + count + "건" }, n));
+    }));
+    const teamRows = [1, 2, 3, 4].map(team => h("div", { role: "row", class: "spread-row" + (team === 2 ? " mine" : "") },
+      h("div", { class: "team-label", "aria-hidden": "true" }, team + "조"),
+      days.map(day => {
+        if (!day) return blank();
+        const { k, count } = day, du = team === 2 ? duty(k) : roster(k, team), marked = team === 2 && count > 0;
+        return h("div", { role: "cell", "aria-label": team + "조 " + du + (marked ? ", 일정 " + count + "건" : ""),
+          class: ["slot shift-slot", k === sel && "selected", marked && "marked"].filter(Boolean).join(" "),
           onclick: () => select(k), title: du },
           h("span", { class: "shift-code" + (du === "미설정" ? " unset" : du.length > 2 ? " long" : "") }, du === "미설정" ? "–" : du),
           marked ? h("span", { class: "shift-count" }, count + "건") : null);
       })));
-    grid.append(h("table", { "aria-label": view.m + "월 " + start + "일부터 " + end + "일까지 전체 조 근무표" },
-      h("thead", {}, dayHeader), h("tbody", {}, teamRows)));
+    grid.append(h("div", { class: "week", role: "table", "aria-label": view.m + "월 " + Math.max(start,1) + "일부터 " + Math.min(start + 6,last) + "일까지 전체 조 근무표" },
+      dayHeader, teamRows));
   }
 }
 function renderDay() {
