@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<style>
+  .cell .num.today { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px var(--rest); }
+  .cell .num.today.red { color: var(--rest); }
+  .cell.has .num.today.red { color: var(--dark-red); }
+  .spread .date-link[aria-current="date"] { background-image: radial-gradient(circle at center, transparent 9px, var(--rest) 9px 11px, transparent 11px); }
+</style>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
